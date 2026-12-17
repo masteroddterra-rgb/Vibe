@@ -45,11 +45,14 @@
   };
   const placeById = Object.fromEntries(places.flat().map((place) => [place.id, place]));
   const regions = ['가까운 곳', '중간거리', '먼 곳'];
-  const stopTime = [4100, 3800, 4200];
+  const stopTime = [3600, 3800, 4200];
   const indoorTime = 520;
   const yardTime = 1420;
-  const returnTime = 1550;
+  const returnTime = 2360;
+  const returnFadeStart = .82;
+  const returnFadeEnd = .96;
   const chargeTime = 960;
+  const journeyMusicVolume = .72;
   const fenceLanding = .88;
   const travelKey = 'oddbrain.vibe.journey.v1';
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -57,8 +60,10 @@
   const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' });
   const canvas = $('landscape');
   const context = canvas.getContext('2d');
+  const stageFade = $('stage-fade');
   const hitButton = $('hit');
-  const countryMusic = $('country-music');
+  const journeyMusic = $('journey-music');
+  const endingMusic = $('ending-music');
   let screen = 'home';
   let frameId = 0;
   let phase = 'idle';
@@ -128,20 +133,24 @@
   function go(next, focus = true) {
     cancelCharge();
     cancelAnimationFrame(frameId);
+    if (screen === 'result') stopMusic(endingMusic);
     phase = 'idle';
     $(screen).hidden = true;
     screen = next;
     $(screen).hidden = false;
     window.scrollTo(0, 0);
     if (focus) $(`${screen}-title`).focus({ preventScroll: true });
-    // A future audio track can subscribe to this event to follow the active screen.
     document.dispatchEvent(new CustomEvent('vibe:screen', { detail: { screen } }));
   }
 
-  function gaugeAt(now) {
-    const cycle = (Math.max(0, now - gaugeStart) % gaugePeriod) / gaugePeriod;
+  function oscillate(elapsed, period) {
+    const cycle = (Math.max(0, elapsed) % period) / period;
     return 1 - Math.abs(2 * cycle - 1);
   }
+
+  function gaugeAt(now) { return oscillate(now - gaugeStart, gaugePeriod); }
+
+  function chargeAt(now) { return oscillate(now - press.started, 2 * chargeTime); }
 
   function calculateShot(strength, gauge) {
     const accuracy = 1 - 2 * Math.abs(gauge - .5);
@@ -165,6 +174,8 @@
 
   function ready() {
     go('journey');
+    delete canvas.dataset.scene;
+    stageFade.style.opacity = '0';
     $('shot-controls').hidden = false;
     $('travel-controls').hidden = true;
     $('location-name').textContent = '당구장';
@@ -193,10 +204,10 @@
     press = { ...input, started: performance.now() };
     hitButton.setAttribute('data-charging', '');
     function chargeFrame(now) {
-      const amount = Math.min(1, Math.max(0, now - press.started) / chargeTime);
+      const amount = chargeAt(now);
       updatePower(amount);
       art.billiards(context, { power: amount });
-      if (amount < 1) frameId = requestAnimationFrame(chargeFrame);
+      frameId = requestAnimationFrame(chargeFrame);
     }
     frameId = requestAnimationFrame(chargeFrame);
   }
@@ -240,7 +251,7 @@
 
   function confirmCharge() {
     const now = performance.now();
-    lockPower(Math.min(1, (now - press.started) / chargeTime), now);
+    lockPower(chargeAt(now), now);
   }
 
   function primeAudio() {
@@ -277,10 +288,14 @@
     }
   }
 
-  function startMusic() {
-    if (!countryMusic.getAttribute('src')) return false;
-    countryMusic.play().catch(() => {});
-    return true;
+  function playMusic(track, volume) {
+    track.volume = volume;
+    track.play().catch(() => {});
+  }
+
+  function stopMusic(track) {
+    track.pause();
+    track.currentTime = 0;
   }
 
   function routeTimeline(stops) {
@@ -338,7 +353,6 @@
     const timeline = routeTimeline(route);
     const visited = [];
     let activeSection;
-    let reachedFence = false;
     let musicStarted = false;
     $('travel-status').textContent = `${regions[shot.tier]} · ${dist(shot.distance)}`;
 
@@ -350,7 +364,10 @@
         billiards: '당구장', opening: '우리 집 앞마당', return: '우리 집'
       }[section.kind];
       $('location-name').textContent = location;
-      if (section.kind === 'return') $('travel-status').textContent = '집으로 돌아와 오늘의 사진을 준비해요.';
+      if (section.kind === 'return') {
+        canvas.dataset.scene = 'homecoming';
+        $('travel-status').textContent = '뒷문으로 돌아와 오늘의 사진을 준비해요.';
+      }
       if (section.stop) {
         visited.push({ placeId: section.stop.placeId, friendIds: [...section.stop.friendIds] });
         const names = section.stop.friendIds.map((id) => friends[id].name).join(', ');
@@ -361,9 +378,9 @@
     let index = 0;
     function frame(time) {
       const elapsed = Math.max(0, time - now);
-      if (shot.traveler && !reachedFence && elapsed >= indoorTime + yardTime * fenceLanding && elapsed < timeline.at(-1).end) {
-        reachedFence = true;
-        musicStarted = startMusic();
+      if (shot.traveler && !musicStarted && elapsed >= indoorTime + yardTime * fenceLanding && elapsed < timeline.at(-1).end) {
+        musicStarted = true;
+        playMusic(journeyMusic, journeyMusicVolume);
       }
       while (index < timeline.length) {
         const section = timeline[index];
@@ -372,16 +389,19 @@
           if (section.kind === 'opening' && elapsed < section.end) playCollision();
         }
         if (elapsed < section.end) {
-          drawTravel(section, (elapsed - section.start) / (section.end - section.start), shot);
+          const progress = (elapsed - section.start) / (section.end - section.start);
+          drawTravel(section, progress, shot);
+          if (section.kind === 'return') {
+            const fade = Math.max(0, Math.min(1, (progress - returnFadeStart) / (returnFadeEnd - returnFadeStart)));
+            stageFade.style.opacity = String(fade);
+            if (musicStarted) journeyMusic.volume = journeyMusicVolume * (1 - fade);
+          }
           frameId = requestAnimationFrame(frame);
           return;
         }
         index++;
       }
-      if (musicStarted) {
-        countryMusic.pause();
-        countryMusic.currentTime = 0;
-      }
+      if (musicStarted) stopMusic(journeyMusic);
       showResult({ date: Date.now(), distance, stops: visited, traveler: shot.traveler });
     }
     frame(now);
@@ -416,15 +436,12 @@
         turn: motion ? turn : 0, traveler });
       return;
     }
-    if (!shot.traveler) {
-      const returning = section.kind === 'return';
-      art.opening(context, { door: returning ? 1 - p ** 6 : 1, x: returning ? 628 - p * 181 : 628,
-        y: 548, turn: returning && motion ? -p * 5 : 0, traveler: false, dandelion: friends.dandelion });
+    if (section.kind === 'return') {
+      art.homecoming(context, { progress, traveler: shot.traveler, motion });
       return;
     }
-    if (section.kind === 'return') {
-      art.landscape(context, 'home', (1 - p) * 100);
-      art.ball(context, 778 - p * 220, 549 - Math.sin(p * Math.PI) * 6, 1.12, -.12);
+    if (!shot.traveler) {
+      art.opening(context, { door: 1, x: 628, y: 548, turn: 0, traveler: false, dandelion: friends.dandelion });
       return;
     }
     const drift = p * 286;
@@ -483,6 +500,7 @@
     $('record').textContent = newRecord ? `새 최고 기록 ${dist(photo.distance)}` : `${regions[photo.stops.length - 1]} · ${dist(photo.distance)}`;
     lockNavigation(false);
     go('result');
+    playMusic(endingMusic, .65);
   }
 
   function album() {

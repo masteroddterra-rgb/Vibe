@@ -60,6 +60,7 @@ h1 { font-size: clamp(32px, 4.2vw, 51px); letter-spacing: -.085em; line-height: 
 .stage canvas { aspect-ratio: 1200 / 620; }
 .location { position: absolute; top: 16px; left: 16px; display: flex; align-items: center; gap: 7px; border: 1px solid #fffdf0; border-radius: 20px; background: #fffaf0ed; padding: 7px 12px; font-size: 13px; font-weight: bold; }
 .location i { width: 7px; height: 7px; background: #788955; border-radius: 50%; }
+.stage-fade { position: absolute; inset: 0; pointer-events: none; background: #1b211c; opacity: 0; }
 .shot-controls, .travel-controls { margin-top: 14px; padding: 14px 19px; border: 1px solid var(--line); background: var(--card); border-radius: 13px; }
 .shot-controls { display: flex; align-items: center; gap: 22px; }
 .shot-guide { flex: 1; }
@@ -102,6 +103,7 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
   .english { font-size: 17px; }
   .hero h1 { margin-bottom: 11px; }
   .stage canvas { aspect-ratio: 1; object-fit: cover; }
+  .stage canvas[data-scene="homecoming"] { object-position: right; }
   .location { top: 10px; left: 10px; }
   .shot-controls { gap: 12px; padding-inline: 12px; }
   .shot-controls .primary { padding-inline: 12px; flex-shrink: 0; }

@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f7f1e4">
   <title>뜻밖의 여정 · OddBrain</title>
   <link rel="stylesheet" href="style.css">
-  <script src="art.js" defer></script>
-  <script src="game.js" defer></script>
+  <script src="Journey/art.js" defer></script>
+  <script src="Journey/game.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -38,6 +38,7 @@
       <div class="stage">
         <canvas id="landscape" width="1200" height="620" aria-hidden="true"></canvas>
         <div class="location"><i aria-hidden="true"></i><span id="location-name">당구장</span></div>
+        <div class="stage-fade" id="stage-fade" aria-hidden="true"></div>
       </div>
       <div id="shot-controls" class="shot-controls">
         <div class="shot-guide">
@@ -65,8 +66,8 @@
     </section>
   </main>
   <footer><span>OddBrain</span><span>Vibe</span></footer>
-  <!-- Set src to the local country track when it is ready, for example src="country.mp3". -->
-  <audio id="country-music" preload="none" loop></audio>
+  <audio id="journey-music" src="Sound/BGM_Journey01.mp3" preload="auto" loop></audio>
+  <audio id="ending-music" src="Sound/BGM_Journey02.mp3" preload="auto"></audio>
   <dialog id="photo-dialog" aria-labelledby="dialog-title">
     <div class="dialog-heading"><h2 id="dialog-title">여행 사진</h2><form method="dialog"><button class="secondary" aria-label="사진 닫기">닫기</button></form></div>
     <canvas id="album-photo" width="1440" height="1010" role="img"></canvas>

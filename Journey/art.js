@@ -72,7 +72,7 @@ const JourneyArt = (() => {
     oval(c, x + 2, y - height, 1.7, 1.7, '#d6a448');
   }
 
-  function cottage(c, x, y, size, tiled = false, door = 0) {
+  function cottage(c, x, y, size, tiled = false, door = 0, rear = false) {
     c.save();
     c.translate(x, y);
     c.scale(size, size);
@@ -93,10 +93,10 @@ const JourneyArt = (() => {
     c.fillRect(-12, -52, 25, 51);
     if (door < .98) {
       const edge = 13 - door * 24;
-      polygon(c, '#798966', [[-12, -52], [edge, -52 + door * 8], [edge, -1 - door * 10], [-12, -1]]);
+      polygon(c, rear ? '#788d88' : '#798966', [[-12, -52], [edge, -52 + door * 8], [edge, -1 - door * 10], [-12, -1]]);
       oval(c, edge - 3 * (1 - door), -25, 1.6, 1.6, '#e7c97b');
     }
-    for (const w of [-36, 37]) {
+    for (const w of rear ? [-36] : [-36, 37]) {
       c.fillStyle = '#f8e9b1';
       c.fillRect(w - 10, -53, 20, 21);
       c.strokeStyle = '#856d50';
@@ -276,21 +276,49 @@ const JourneyArt = (() => {
     ball(c, x, y, .69 - eased * .06, travel * (2.6 + power * 5), false);
   }
 
+  function fence(c, from, to, y) {
+    line(c, '#aa855d', 6, [[from, y - 24], [to, y - 24]]);
+    line(c, '#b2956a', 5, [[from, y - 10], [to, y - 10]]);
+    c.lineWidth = 1.4;
+    for (let post = from; post <= to; post += 16) {
+      polygon(c, '#d6bc89', [[post - 4, y], [post - 4, y - 32], [post, y - 37], [post + 4, y - 32], [post + 4, y]], '#9c845d');
+    }
+  }
+
   function opening(c, { door, x, y, turn, traveler, dandelion }) {
     landscape(c, 'opening');
     oval(c, 443, 533, 113, 16, '#74865144');
     cottage(c, 442, 528, 1.66, false, door);
-    const fence = (from, to, at) => {
-      line(c, '#aa855d', 6, [[from, at - 24], [to, at - 24]]);
-      line(c, '#b2956a', 5, [[from, at - 10], [to, at - 10]]);
-      for (let post = from; post <= to; post += 16) {
-        polygon(c, '#d6bc89', [[post - 4, at], [post - 4, at - 32], [post, at - 37], [post + 4, at - 32], [post + 4, at]], '#9c845d');
-        c.lineWidth = 1.4;
-      }
-    };
-    fence(677, 738, 541);
+    fence(c, 677, 738, 541);
     if (dandelion) friend(c, dandelion, 655, 551, 1.4);
     ball(c, x, y, 1.10, turn, traveler);
+  }
+
+  function homecoming(c, { progress, traveler, motion }) {
+    const arrive = .72;
+    const t = motion ? progress : progress < arrive ? .51 : arrive;
+    const approach = Math.min(1, t / arrive);
+    const doorX = 961;
+    const doorY = 531;
+    const door = Math.max(0, Math.min(1, (t - .40) / .13, (.83 - t) / .11));
+    const startX = traveler ? 1204 : 1061;
+    const x = startX + (doorX - startX) * approach;
+    const jump = Math.max(0, Math.min(1, (t - .10) / .36));
+    const hop = traveler ? Math.sin(jump * Math.PI) * 103 : 0;
+    const entry = Math.max(0, Math.min(1, (t - .60) / (arrive - .60)));
+
+    landscape(c, 'opening');
+    oval(c, doorX, 535, 106, 13, '#74865144');
+    cottage(c, doorX, doorY, 1.53, false, door, true);
+    polygon(c, '#c8b796', [[941, 530], [980, 530], [987, 538], [933, 538]]);
+    fence(c, 1074, 1123, 541);
+    if (t >= arrive) return;
+    c.save();
+    c.globalAlpha = 1 - entry;
+    const y = 548 + (doorY - 548) * entry - hop;
+    const turn = motion && !traveler ? -approach * 5 : -.12;
+    ball(c, x, y, 1.06 - entry * .61, turn, traveler);
+    c.restore();
   }
 
   function ball(c, x, y, scale, turn = 0, traveler = true) {
@@ -398,5 +426,5 @@ const JourneyArt = (() => {
     c.restore();
   }
 
-  return { landscape, ball, friend, drawCover, billiards, opening };
+  return { landscape, ball, friend, drawCover, billiards, opening, homecoming };
 })();
