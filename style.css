@@ -63,8 +63,16 @@ h1 { font-size: clamp(32px, 4.2vw, 51px); letter-spacing: -.085em; line-height: 
 .shot-controls, .travel-controls { margin-top: 14px; padding: 14px 19px; border: 1px solid var(--line); background: var(--card); border-radius: 13px; }
 .shot-controls { display: flex; align-items: center; gap: 22px; }
 .shot-guide { flex: 1; }
+.shot-instructions { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+#power-label { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#hit { touch-action: none; user-select: none; min-width: 112px; }
+#hit-label { margin-left: 0; }
+#hit[data-charging] { transform: translateY(2px); box-shadow: 0 1px 0 #223c2b; }
 .shot-guide p, .travel-controls p { font-size: 13px; color: var(--muted); }
 .gauge { height: 12px; margin: 13px 4px 4px; border-radius: 15px; background: #e9dec5; position: relative; }
+.power-gauge { overflow: hidden; }
+#power-fill { display: block; width: 100%; height: 100%; transform: scaleX(0); transform-origin: left; background: linear-gradient(90deg, #a2b982, #cfaf67 72%, #b96d4e); }
+.power-midpoint { position: absolute; left: 50%; inset-block: 0; border-left: 1px solid #7e715b; }
 .target { position: absolute; width: 14%; left: 43%; inset-block: 0; background: #95ae79; border-radius: 5px; }
 .target::after { content: ''; position: absolute; inset: 0 50%; border-left: 1px solid #4f6945; }
 #needle { position: absolute; width: 4px; height: 21px; left: 0; top: -4.5px; transform: translateX(-50%); border-radius: 4px; background: #31523e; box-shadow: 0 0 0 2px white; }

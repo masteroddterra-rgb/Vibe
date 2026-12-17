@@ -46,19 +46,27 @@
   const placeById = Object.fromEntries(places.flat().map((place) => [place.id, place]));
   const regions = ['가까운 곳', '중간거리', '먼 곳'];
   const stopTime = [4100, 3800, 4200];
-  const outboundTime = 1050;
+  const indoorTime = 520;
+  const yardTime = 1420;
   const returnTime = 1550;
-  const gaugePeriod = 2400;
+  const chargeTime = 960;
+  const fenceLanding = .88;
   const travelKey = 'oddbrain.vibe.journey.v1';
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const distanceFormat = new Intl.NumberFormat('ko-KR');
   const dateFormat = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium' });
   const canvas = $('landscape');
   const context = canvas.getContext('2d');
+  const hitButton = $('hit');
+  const countryMusic = $('country-music');
   let screen = 'home';
   let frameId = 0;
   let phase = 'idle';
   let gaugeStart = 0;
+  let gaugePeriod = 2400;
+  let power = 0;
+  let press = null;
+  let audioContext;
   let currentPhoto;
   let selectedPhoto;
   let storageAvailable = true;
@@ -118,6 +126,7 @@
   }
 
   function go(next, focus = true) {
+    cancelCharge();
     cancelAnimationFrame(frameId);
     phase = 'idle';
     $(screen).hidden = true;
@@ -130,15 +139,17 @@
   }
 
   function gaugeAt(now) {
-    const cycle = ((now - gaugeStart) % gaugePeriod) / gaugePeriod;
+    const cycle = (Math.max(0, now - gaugeStart) % gaugePeriod) / gaugePeriod;
     return 1 - Math.abs(2 * cycle - 1);
   }
 
-  function calculateShot(gauge) {
+  function calculateShot(strength, gauge) {
     const accuracy = 1 - 2 * Math.abs(gauge - .5);
-    if (accuracy < .60) return { tier: 0, distance: Math.round(35 + (accuracy / .60) ** 1.35 * 865) };
-    if (accuracy < .91) return { tier: 1, distance: Math.round(2800 + ((accuracy - .60) / .31) ** 1.5 * 175200) };
-    return { tier: 2, distance: Math.round(1200000 + (accuracy - .91) / .09 * 6400000) };
+    const score = strength * (.20 + .80 * accuracy) * (.65 + .35 * accuracy);
+    if (score < .22) return Math.round(35 + score / .22 * 174);
+    if (score < .54) return Math.round(210 + ((score - .22) / .32) ** 1.35 * 690);
+    if (score < .82) return Math.round(2800 + ((score - .54) / .28) ** 1.5 * 175200);
+    return Math.round(1200000 + (score - .82) / .18 * 6400000);
   }
 
   function pick(items) { return items[Math.floor(Math.random() * items.length)]; }
@@ -156,11 +167,69 @@
     go('journey');
     $('shot-controls').hidden = false;
     $('travel-controls').hidden = true;
-    $('location-name').textContent = '우리 집';
-    art.landscape(context, 'home');
-    art.ball(context, 552, 550, 1.12, 0, false);
-    phase = 'ready';
-    gaugeStart = performance.now();
+    $('location-name').textContent = '당구장';
+    hitButton.disabled = false;
+    resetPower();
+  }
+
+  function updatePower(value) {
+    $('power-fill').style.transform = `scaleX(${value})`;
+    $('power-label').textContent = `힘 ${Math.round(value * 100)}%`;
+  }
+
+  function resetPower() {
+    phase = 'power';
+    power = 0;
+    $('shot-instruction').textContent = '꾹 눌러 힘 조절';
+    $('hit-label').textContent = '힘 조절';
+    $('power-gauge').hidden = false;
+    $('accuracy-gauge').hidden = true;
+    updatePower(0);
+    art.billiards(context);
+  }
+
+  function startCharge(input) {
+    if (phase !== 'power' || press) return;
+    press = { ...input, started: performance.now() };
+    hitButton.setAttribute('data-charging', '');
+    function chargeFrame(now) {
+      const amount = Math.min(1, Math.max(0, now - press.started) / chargeTime);
+      updatePower(amount);
+      art.billiards(context, { power: amount });
+      if (amount < 1) frameId = requestAnimationFrame(chargeFrame);
+    }
+    frameId = requestAnimationFrame(chargeFrame);
+  }
+
+  function releaseCharge() {
+    const previous = press;
+    press = null;
+    cancelAnimationFrame(frameId);
+    hitButton.removeAttribute('data-charging');
+    if (previous?.pointerId != null && hitButton.hasPointerCapture(previous.pointerId)) {
+      hitButton.releasePointerCapture(previous.pointerId);
+    }
+  }
+
+  function cancelCharge() {
+    if (!press) return;
+    releaseCharge();
+    resetPower();
+  }
+
+  function lockPower(value, now) {
+    releaseCharge();
+    primeAudio();
+    power = value;
+    phase = 'accuracy';
+    gaugeStart = now;
+    gaugePeriod = 2400 + (1 - power) * 2400;
+    updatePower(power);
+    art.billiards(context, { power });
+    $('shot-instruction').textContent = '가운데에서 치기';
+    $('hit-label').textContent = '공 치기';
+    $('power-gauge').hidden = true;
+    $('accuracy-gauge').hidden = false;
     $('needle').style.left = '0%';
     function gaugeFrame(now) {
       $('needle').style.left = `${gaugeAt(now) * 100}%`;
@@ -169,9 +238,57 @@
     frameId = requestAnimationFrame(gaugeFrame);
   }
 
+  function confirmCharge() {
+    const now = performance.now();
+    lockPower(Math.min(1, (now - press.started) / chargeTime), now);
+  }
+
+  function primeAudio() {
+    try {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      audioContext ??= new Audio();
+      if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+    } catch {
+      // Audio is optional in offline and muted environments.
+    }
+  }
+
+  function playCollision() {
+    if (audioContext?.state !== 'running') return;
+    try {
+      const rate = audioContext.sampleRate;
+      const buffer = audioContext.createBuffer(1, Math.ceil(rate * .075), rate);
+      const samples = buffer.getChannelData(0);
+      let noise = 321;
+      for (let i = 0; i < samples.length; i++) {
+        const t = i / rate;
+        const ring = Math.sin(2 * Math.PI * 1780 * t) * .48 + Math.sin(2 * Math.PI * 2990 * t) * .24;
+        noise = (noise * 1664525 + 1013904223) >>> 0;
+        const transient = noise / 2147483648 - 1;
+        samples[i] = (ring * Math.exp(-t * 124) + .27 * transient * Math.exp(-t * 310)) * Math.min(1, t * 4000);
+      }
+      const source = audioContext.createBufferSource();
+      source.buffer = buffer;
+      source.connect(audioContext.destination);
+      source.start();
+    } catch {
+      // The cut follows the animation clock even if the sound fails.
+    }
+  }
+
+  function startMusic() {
+    if (!countryMusic.getAttribute('src')) return false;
+    countryMusic.play().catch(() => {});
+    return true;
+  }
+
   function routeTimeline(stops) {
-    let start = outboundTime;
-    const sections = [{ kind: 'outbound', start: 0, end: start }];
+    let start = indoorTime + yardTime;
+    const sections = [
+      { kind: 'billiards', start: 0, end: indoorTime },
+      { kind: 'opening', start: indoorTime, end: start }
+    ];
     stops.forEach((stop, index) => {
       const duration = stopTime[index];
       sections.push({ kind: 'visit', stop, index, start, end: start + duration });
@@ -203,27 +320,35 @@
   }
 
   function hit() {
-    if (phase !== 'ready') return;
+    if (phase !== 'accuracy') return;
     const now = performance.now();
-    const shot = calculateShot(gaugeAt(now));
+    const distance = calculateShot(power, gaugeAt(now));
+    const tier = distance >= 1200000 ? 2 : distance >= 2800 ? 1 : 0;
+    const shot = { power, distance, tier, traveler: distance >= 210 };
+    primeAudio();
     phase = 'travel';
     cancelAnimationFrame(frameId);
     lockNavigation(true);
+    hitButton.disabled = true;
     $('shot-controls').hidden = true;
     $('travel-controls').hidden = false;
 
-    const route = planRoute(shot.tier);
+    const route = shot.traveler ? planRoute(tier) : [{ placeId: 'yard', friendIds: ['dandelion'] }];
     const routeLabels = renderRoute(route);
     const timeline = routeTimeline(route);
     const visited = [];
     let activeSection;
+    let reachedFence = false;
+    let musicStarted = false;
     $('travel-status').textContent = `${regions[shot.tier]} · ${dist(shot.distance)}`;
 
     function advance(section, index) {
       activeSection = section;
       routeLabels.forEach((node) => node.removeAttribute('aria-current'));
-      routeLabels[index].setAttribute('aria-current', 'step');
-      const location = section.stop ? placeById[section.stop.placeId].name : '우리 집';
+      routeLabels[Math.max(0, index - 1)].setAttribute('aria-current', 'step');
+      const location = section.stop ? placeById[section.stop.placeId].name : {
+        billiards: '당구장', opening: '우리 집 앞마당', return: '우리 집'
+      }[section.kind];
       $('location-name').textContent = location;
       if (section.kind === 'return') $('travel-status').textContent = '집으로 돌아와 오늘의 사진을 준비해요.';
       if (section.stop) {
@@ -236,27 +361,65 @@
     let index = 0;
     function frame(time) {
       const elapsed = Math.max(0, time - now);
+      if (shot.traveler && !reachedFence && elapsed >= indoorTime + yardTime * fenceLanding && elapsed < timeline.at(-1).end) {
+        reachedFence = true;
+        musicStarted = startMusic();
+      }
       while (index < timeline.length) {
         const section = timeline[index];
-        if (section !== activeSection) advance(section, index);
+        if (section !== activeSection) {
+          advance(section, index);
+          if (section.kind === 'opening' && elapsed < section.end) playCollision();
+        }
         if (elapsed < section.end) {
-          drawTravel(section, (elapsed - section.start) / (section.end - section.start));
+          drawTravel(section, (elapsed - section.start) / (section.end - section.start), shot);
           frameId = requestAnimationFrame(frame);
           return;
         }
         index++;
       }
-      showResult({ date: Date.now(), distance: shot.distance, stops: visited });
+      if (musicStarted) {
+        countryMusic.pause();
+        countryMusic.currentTime = 0;
+      }
+      showResult({ date: Date.now(), distance, stops: visited, traveler: shot.traveler });
     }
     frame(now);
   }
 
-  function drawTravel(section, progress) {
+  function drawTravel(section, progress, shot) {
     const motion = !reducedMotion.matches;
     const p = motion ? progress : .5;
-    if (section.kind === 'outbound') {
-      art.landscape(context, 'home', p * 200);
-      art.ball(context, 552 + p * 137, 549 - Math.sin(p * Math.PI) * 20, 1.12, motion ? p * (p < .72 ? 8 : .32) : 0, p >= .72);
+    if (section.kind === 'billiards') {
+      art.billiards(context, { travel: motion ? progress : 0, power: shot.power, rolling: true });
+      return;
+    }
+    if (section.kind === 'opening') {
+      const t = motion ? progress : progress >= fenceLanding ? .94 : .36;
+      const door = Math.min(1, .32 + t * 6);
+      const exit = Math.min(1, t / .24);
+      const x = 450 + exit * 83;
+      const firstHop = Math.sin(exit * Math.PI) * 30;
+      if (!shot.traveler) {
+        const roll = Math.max(0, (t - .24) / .76);
+        art.opening(context, { door, x: x + 95 * (1 - (1 - roll) ** 2), y: 548 - firstHop,
+          turn: motion ? t * (2 + shot.power * 3) : 0, traveler: false, dandelion: friends.dandelion });
+        return;
+      }
+      const roll = Math.min(1, Math.max(0, (t - .24) / .27));
+      const jump = Math.min(1, Math.max(0, (t - .51) / (fenceLanding - .51)));
+      const beyond = Math.max(0, (t - fenceLanding) / (1 - fenceLanding));
+      const traveler = t >= fenceLanding;
+      const turn = traveler ? beyond * .17 : t * (5 + shot.power * 4);
+      art.opening(context, { door, x: x + 102 * roll + 129 * jump + 100 * beyond,
+        y: 548 - firstHop - Math.sin(jump * Math.PI) * 117,
+        turn: motion ? turn : 0, traveler });
+      return;
+    }
+    if (!shot.traveler) {
+      const returning = section.kind === 'return';
+      art.opening(context, { door: returning ? 1 - p ** 6 : 1, x: returning ? 628 - p * 181 : 628,
+        y: 548, turn: returning && motion ? -p * 5 : 0, traveler: false, dandelion: friends.dandelion });
       return;
     }
     if (section.kind === 'return') {
@@ -294,7 +457,7 @@
     group.forEach((id, i) => {
       const x = 600 + (i - (group.length - 1) / 2) * spacing;
       if (id) art.friend(c, friends[id], x, 560 - i % 2 * 9, 1.54);
-      else art.ball(c, x, 563, 1.7, -.08);
+      else art.ball(c, x, 563, 1.7, -.08, photo.traveler !== false);
     });
     c.restore();
     c.fillStyle = '#526652';
@@ -378,7 +541,47 @@
   $('home-link').addEventListener('click', () => go('home'));
   $('choose').addEventListener('click', () => go('games'));
   $('play').addEventListener('click', ready);
-  $('hit').addEventListener('click', hit);
+  hitButton.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0) return;
+    if (phase === 'accuracy') {
+      hit();
+    } else if (phase === 'power' && !press) {
+      hitButton.setPointerCapture(event.pointerId);
+      startCharge({ pointerId: event.pointerId });
+    }
+  });
+  hitButton.addEventListener('pointerup', (event) => {
+    if (press?.pointerId === event.pointerId) confirmCharge();
+  });
+  for (const eventName of ['pointercancel', 'lostpointercapture']) {
+    hitButton.addEventListener(eventName, (event) => {
+      if (press?.pointerId === event.pointerId) cancelCharge();
+    });
+  }
+  hitButton.addEventListener('keydown', (event) => {
+    if (event.key !== ' ' && event.key !== 'Enter') return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (phase === 'accuracy') hit();
+    else startCharge({ key: event.key });
+  });
+  hitButton.addEventListener('keyup', (event) => {
+    if (press?.key !== event.key) return;
+    event.preventDefault();
+    confirmCharge();
+  });
+  hitButton.addEventListener('click', (event) => {
+    // Assistive technologies can activate the button without a pointer or key pair.
+    if (event.detail !== 0 || event.pointerType) return;
+    if (phase === 'accuracy') hit();
+    else if (phase === 'power' && !press) lockPower(.56, performance.now());
+  });
+  hitButton.addEventListener('contextmenu', (event) => event.preventDefault());
+  hitButton.addEventListener('blur', cancelCharge);
+  window.addEventListener('blur', cancelCharge);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) cancelCharge();
+  });
   $('again').addEventListener('click', ready);
   $('album-play').addEventListener('click', ready);
   $('album-link').addEventListener('click', openAlbum);

@@ -72,7 +72,7 @@ const JourneyArt = (() => {
     oval(c, x + 2, y - height, 1.7, 1.7, '#d6a448');
   }
 
-  function cottage(c, x, y, size, tiled = false) {
+  function cottage(c, x, y, size, tiled = false, door = 0) {
     c.save();
     c.translate(x, y);
     c.scale(size, size);
@@ -89,9 +89,13 @@ const JourneyArt = (() => {
     polygon(c, roof, [[-74, -70], [-52, -100], [-35, -109], [35, -109], [52, -100], [74, -70]], '#6f6551');
     line(c, tiled ? '#576b65' : '#995940', 1.3, [[-61, -83], [61, -83]]);
     line(c, tiled ? '#576b65' : '#995940', 1.3, [[-48, -96], [48, -96]]);
-    c.fillStyle = '#798966';
+    c.fillStyle = '#403b2c';
     c.fillRect(-12, -52, 25, 51);
-    oval(c, 7, -25, 2, 2, '#e7c97b');
+    if (door < .98) {
+      const edge = 13 - door * 24;
+      polygon(c, '#798966', [[-12, -52], [edge, -52 + door * 8], [edge, -1 - door * 10], [-12, -1]]);
+      oval(c, edge - 3 * (1 - door), -25, 1.6, 1.6, '#e7c97b');
+    }
     for (const w of [-36, 37]) {
       c.fillStyle = '#f8e9b1';
       c.fillRect(w - 10, -53, 20, 21);
@@ -228,6 +232,67 @@ const JourneyArt = (() => {
     }
   }
 
+  function billiards(c, { travel = 0, power = 0, rolling = false } = {}) {
+    const light = c.createRadialGradient(610, 220, 45, 610, 245, 660);
+    light.addColorStop(0, '#534536');
+    light.addColorStop(1, '#1d2523');
+    c.fillStyle = light;
+    c.fillRect(0, 0, 1200, 620);
+    for (let i = 0; i < 9; i++) line(c, '#222824', 3, [[0, 260 + i * 47], [1200, 260 + i * 47]]);
+    shape(c, '#d3ae6e', () => c.rect(599, 0, 3, 41));
+    polygon(c, '#9e6747', [[563, 43], [637, 43], [659, 81], [541, 81]]);
+    oval(c, 600, 81, 59, 8, '#eac385');
+    polygon(c, '#ddbe7a1c', [[546, 84], [654, 84], [941, 481], [247, 481]]);
+    oval(c, 605, 527, 414, 50, '#171b18a8');
+    polygon(c, '#513b2d', [[310, 456], [351, 456], [348, 553], [323, 559]]);
+    polygon(c, '#513b2d', [[845, 456], [886, 456], [874, 558], [851, 554]]);
+    c.lineWidth = 6;
+    polygon(c, '#6b4834', [[247, 450], [948, 450], [917, 498], [273, 498]], '#51372a');
+    polygon(c, '#af8057', [[358, 150], [852, 150], [948, 450], [247, 450]], '#d1a575');
+    polygon(c, '#375641', [[372, 174], [835, 174], [916, 425], [278, 425]], '#725139');
+    const felt = c.createLinearGradient(0, 184, 0, 431);
+    felt.addColorStop(0, '#496c53');
+    felt.addColorStop(1, '#679172');
+    polygon(c, felt, [[391, 192], [815, 192], [891, 404], [303, 404]]);
+    for (const [x, y] of [[382, 177], [827, 177], [344, 285], [859, 285], [292, 415], [900, 415]]) {
+      oval(c, x, y, 14, 7, '#292d29');
+    }
+    for (const x of [445, 522, 600, 677, 755]) {
+      oval(c, x, 161, 2.2, 1.5, '#e2bd8a');
+      oval(c, x, 438, 2.8, 2, '#e2bd8a');
+    }
+    const eased = 1 - (1 - travel) ** 2;
+    const x = 529 + eased * 140;
+    const y = 351 - eased * 95;
+    if (!rolling || travel < .32) {
+      const drawBack = rolling ? power * 34 * (1 - travel / .32) : power * 34;
+      line(c, '#2a3029', 7.5, [[380 - drawBack, 429 + drawBack * .5], [502 - drawBack, 363 + drawBack * .5]]);
+      line(c, '#ba8958', 5.3, [[380 - drawBack, 426 + drawBack * .5], [502 - drawBack, 361 + drawBack * .5]]);
+      line(c, '#e6c49a', 3.3, [[466 - drawBack, 380 + drawBack * .5], [502 - drawBack, 361 + drawBack * .5]]);
+    }
+    oval(c, 692, 255, 17, 6, '#273c2d8c');
+    oval(c, 692, 242, 13, 13, '#b96852');
+    oval(c, 688, 237, 4.8, 2.5, '#dc9c75', null, -.45);
+    ball(c, x, y, .69 - eased * .06, travel * (2.6 + power * 5), false);
+  }
+
+  function opening(c, { door, x, y, turn, traveler, dandelion }) {
+    landscape(c, 'opening');
+    oval(c, 443, 533, 113, 16, '#74865144');
+    cottage(c, 442, 528, 1.66, false, door);
+    const fence = (from, to, at) => {
+      line(c, '#aa855d', 6, [[from, at - 24], [to, at - 24]]);
+      line(c, '#b2956a', 5, [[from, at - 10], [to, at - 10]]);
+      for (let post = from; post <= to; post += 16) {
+        polygon(c, '#d6bc89', [[post - 4, at], [post - 4, at - 32], [post, at - 37], [post + 4, at - 32], [post + 4, at]], '#9c845d');
+        c.lineWidth = 1.4;
+      }
+    };
+    fence(677, 738, 541);
+    if (dandelion) friend(c, dandelion, 655, 551, 1.4);
+    ball(c, x, y, 1.10, turn, traveler);
+  }
+
   function ball(c, x, y, scale, turn = 0, traveler = true) {
     c.save();
     c.translate(x, y);
@@ -333,5 +398,5 @@ const JourneyArt = (() => {
     c.restore();
   }
 
-  return { landscape, ball, friend, drawCover };
+  return { landscape, ball, friend, drawCover, billiards, opening };
 })();

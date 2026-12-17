@@ -37,11 +37,15 @@
       <div class="section-heading compact"><h1 id="journey-title" tabindex="-1">뜻밖의 여정</h1><p id="best" class="best"></p></div>
       <div class="stage">
         <canvas id="landscape" width="1200" height="620" aria-hidden="true"></canvas>
-        <div class="location"><i aria-hidden="true"></i><span id="location-name">우리 집</span></div>
+        <div class="location"><i aria-hidden="true"></i><span id="location-name">당구장</span></div>
       </div>
       <div id="shot-controls" class="shot-controls">
-        <div class="shot-guide"><p>초록색 표시에서 공을 쳐요.</p><div class="gauge" aria-hidden="true"><span class="target"></span><span id="needle"></span></div></div>
-        <button type="button" class="primary" id="hit">공 치기 <span aria-hidden="true">↗</span></button>
+        <div class="shot-guide">
+          <div class="shot-instructions"><p id="shot-instruction" role="status">꾹 눌러 힘 조절</p><span id="power-label">힘 0%</span></div>
+          <div id="power-gauge" class="gauge power-gauge" aria-hidden="true"><span id="power-fill"></span><span class="power-midpoint"></span></div>
+          <div id="accuracy-gauge" class="gauge" aria-hidden="true" hidden><span class="target"></span><span id="needle"></span></div>
+        </div>
+        <button type="button" class="primary" id="hit" aria-describedby="shot-instruction"><span id="hit-label">힘 조절</span> <span aria-hidden="true">↗</span></button>
       </div>
       <div id="travel-controls" class="travel-controls" hidden>
         <div class="route-bar" id="route"></div>
@@ -61,6 +65,8 @@
     </section>
   </main>
   <footer><span>OddBrain</span><span>Vibe</span></footer>
+  <!-- Set src to the local country track when it is ready, for example src="country.mp3". -->
+  <audio id="country-music" preload="none" loop></audio>
   <dialog id="photo-dialog" aria-labelledby="dialog-title">
     <div class="dialog-heading"><h2 id="dialog-title">여행 사진</h2><form method="dialog"><button class="secondary" aria-label="사진 닫기">닫기</button></form></div>
     <canvas id="album-photo" width="1440" height="1010" role="img"></canvas>
