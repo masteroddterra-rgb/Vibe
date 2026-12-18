@@ -52,6 +52,8 @@
   const returnFadeStart = .82;
   const returnFadeEnd = .96;
   const chargeTime = 960;
+  const cuePeriodAtFullPower = 3100;
+  const cuePeriodBonus = 2400;
   const journeyMusicVolume = .72;
   const fenceLanding = .88;
   const travelKey = 'oddbrain.vibe.journey.v1';
@@ -61,14 +63,14 @@
   const canvas = $('landscape');
   const context = canvas.getContext('2d');
   const stageFade = $('stage-fade');
+  const powerMeter = $('power-meter');
   const hitButton = $('hit');
   const journeyMusic = $('journey-music');
   const endingMusic = $('ending-music');
   let screen = 'home';
   let frameId = 0;
   let phase = 'idle';
-  let gaugeStart = 0;
-  let gaugePeriod = 2400;
+  let cueAim = 0;
   let power = 0;
   let press = null;
   let audioContext;
@@ -148,12 +150,10 @@
     return 1 - Math.abs(2 * cycle - 1);
   }
 
-  function gaugeAt(now) { return oscillate(now - gaugeStart, gaugePeriod); }
-
   function chargeAt(now) { return oscillate(now - press.started, 2 * chargeTime); }
 
-  function calculateShot(strength, gauge) {
-    const accuracy = 1 - 2 * Math.abs(gauge - .5);
+  function calculateShot(strength, aim) {
+    const accuracy = 1 - Math.abs(aim);
     const score = strength * (.20 + .80 * accuracy) * (.65 + .35 * accuracy);
     if (score < .22) return Math.round(35 + score / .22 * 174);
     if (score < .54) return Math.round(210 + ((score - .22) / .32) ** 1.35 * 690);
@@ -174,7 +174,8 @@
 
   function ready() {
     go('journey');
-    delete canvas.dataset.scene;
+    canvas.dataset.scene = 'billiards';
+    powerMeter.hidden = false;
     stageFade.style.opacity = '0';
     $('shot-controls').hidden = false;
     $('travel-controls').hidden = true;
@@ -184,8 +185,8 @@
   }
 
   function updatePower(value) {
-    $('power-fill').style.transform = `scaleX(${value})`;
-    $('power-label').textContent = `힘 ${Math.round(value * 100)}%`;
+    $('power-fill').style.clipPath = `inset(${(1 - value) * 100}% 0 0 0)`;
+    $('power-label').textContent = `${Math.round(value * 100)}%`;
   }
 
   function resetPower() {
@@ -193,8 +194,6 @@
     power = 0;
     $('shot-instruction').textContent = '꾹 눌러 힘 조절';
     $('hit-label').textContent = '힘 조절';
-    $('power-gauge').hidden = false;
-    $('accuracy-gauge').hidden = true;
     updatePower(0);
     art.billiards(context);
   }
@@ -233,20 +232,16 @@
     primeAudio();
     power = value;
     phase = 'accuracy';
-    gaugeStart = now;
-    gaugePeriod = 2400 + (1 - power) * 2400;
+    const period = cuePeriodAtFullPower + (1 - power) * cuePeriodBonus;
     updatePower(power);
-    art.billiards(context, { power });
-    $('shot-instruction').textContent = '가운데에서 치기';
+    $('shot-instruction').textContent = '큐대가 공 가운데를 가리킬 때 치기';
     $('hit-label').textContent = '공 치기';
-    $('power-gauge').hidden = true;
-    $('accuracy-gauge').hidden = false;
-    $('needle').style.left = '0%';
-    function gaugeFrame(now) {
-      $('needle').style.left = `${gaugeAt(now) * 100}%`;
-      frameId = requestAnimationFrame(gaugeFrame);
+    function cueFrame(time) {
+      cueAim = 2 * oscillate(time - now, period) - 1;
+      art.billiards(context, { power, aim: cueAim, aiming: true });
+      frameId = requestAnimationFrame(cueFrame);
     }
-    frameId = requestAnimationFrame(gaugeFrame);
+    cueFrame(now);
   }
 
   function confirmCharge() {
@@ -337,9 +332,9 @@
   function hit() {
     if (phase !== 'accuracy') return;
     const now = performance.now();
-    const distance = calculateShot(power, gaugeAt(now));
+    const distance = calculateShot(power, cueAim);
     const tier = distance >= 1200000 ? 2 : distance >= 2800 ? 1 : 0;
-    const shot = { power, distance, tier, traveler: distance >= 210 };
+    const shot = { power, aim: cueAim, distance, tier, traveler: distance >= 210 };
     primeAudio();
     phase = 'travel';
     cancelAnimationFrame(frameId);
@@ -364,6 +359,10 @@
         billiards: '당구장', opening: '우리 집 앞마당', return: '우리 집'
       }[section.kind];
       $('location-name').textContent = location;
+      if (section.kind === 'opening') {
+        delete canvas.dataset.scene;
+        powerMeter.hidden = true;
+      }
       if (section.kind === 'return') {
         canvas.dataset.scene = 'homecoming';
         $('travel-status').textContent = '뒷문으로 돌아와 오늘의 사진을 준비해요.';
@@ -411,7 +410,7 @@
     const motion = !reducedMotion.matches;
     const p = motion ? progress : .5;
     if (section.kind === 'billiards') {
-      art.billiards(context, { travel: motion ? progress : 0, power: shot.power, rolling: true });
+      art.billiards(context, { travel: motion ? progress : 0, power: shot.power, aim: shot.aim, rolling: true });
       return;
     }
     if (section.kind === 'opening') {
