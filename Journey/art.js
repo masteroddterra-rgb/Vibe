@@ -325,39 +325,27 @@ const JourneyArt = (() => {
     }
   }
 
-  function opening(c, { door, x, y, turn, traveler, dandelion }) {
+  function yard(c, doorX, door, rear) {
     landscape(c, 'opening');
-    oval(c, 443, 533, 113, 16, '#74865144');
-    cottage(c, 442, 528, 1.66, false, door);
-    fence(c, 677, 738, 541);
-    if (dandelion) friend(c, dandelion, 655, 551, 1.4);
-    ball(c, x, y, 1.10, turn, traveler);
+    oval(c, doorX, 535, 107, 13, '#74865144');
+    cottage(c, doorX, 531, 1.53, false, door, rear);
+    polygon(c, '#c8b796', [[doorX - 19, 530], [doorX + 19, 530], [doorX + 26, 538], [doorX - 26, 538]]);
+    const fenceStart = doorX + (rear ? -183 : 93);
+    fence(c, fenceStart, fenceStart + 90, 502);
   }
 
-  function homecoming(c, { progress, traveler, motion }) {
+  function homecoming(c, { progress, traveler, motion, startX, doorX }) {
     const arrive = .72;
-    const t = motion ? progress : progress < arrive ? .51 : arrive;
-    const approach = Math.min(1, t / arrive);
-    const doorX = 961;
-    const doorY = 531;
-    const door = Math.max(0, Math.min(1, (t - .40) / .13, (.83 - t) / .11));
-    const startX = traveler ? 1204 : 1061;
+    const door = Math.max(0, Math.min(1, (progress - .38) / .14, (.82 - progress) / .1));
+    yard(c, doorX, door, true);
+    if (progress >= arrive) return;
+    const approach = motion ? progress / arrive : .6;
     const x = startX + (doorX - startX) * approach;
-    const jump = Math.max(0, Math.min(1, (t - .10) / .36));
-    const hop = traveler ? Math.sin(jump * Math.PI) * 103 : 0;
-    const entry = Math.max(0, Math.min(1, (t - .60) / (arrive - .60)));
-
-    landscape(c, 'opening');
-    oval(c, doorX, 535, 106, 13, '#74865144');
-    cottage(c, doorX, doorY, 1.53, false, door, true);
-    polygon(c, '#c8b796', [[941, 530], [980, 530], [987, 538], [933, 538]]);
-    fence(c, 1074, 1123, 541);
-    if (t >= arrive) return;
+    const entry = Math.max(0, (progress - .57) / (arrive - .57));
     c.save();
-    c.globalAlpha = 1 - entry;
-    const y = 548 + (doorY - 548) * entry - hop;
-    const turn = motion && !traveler ? -approach * 5 : -.12;
-    ball(c, x, y, 1.06 - entry * .61, turn, traveler);
+    c.globalAlpha = 1 - entry ** 3;
+    const turn = (x - startX) / 31;
+    ball(c, x, 555 - 24 * entry, 1.13 - .6 * entry, traveler ? Math.sin(turn) * .15 : turn, traveler);
     c.restore();
   }
 
@@ -466,5 +454,5 @@ const JourneyArt = (() => {
     c.restore();
   }
 
-  return { landscape, ball, friend, drawCover, billiards, opening, homecoming };
+  return { landscape, ball, friend, drawCover, billiards, yard, homecoming };
 })();

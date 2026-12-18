@@ -47,15 +47,19 @@
   const regions = ['가까운 곳', '중간거리', '먼 곳'];
   const stopTime = [3600, 3800, 4200];
   const indoorTime = 520;
-  const yardTime = 1420;
+  const impact = .18;
+  const blackoutTime = 2000;
+  const yardTime = 3200;
   const returnTime = 2360;
   const returnFadeStart = .82;
   const returnFadeEnd = .96;
   const chargeTime = 960;
-  const cuePeriodAtFullPower = 3100;
+  const cuePeriodAtFullPower = 1000; //기본값 3100
   const cuePeriodBonus = 2400;
   const journeyMusicVolume = .72;
-  const fenceLanding = .88;
+  const exitStart = .33;
+  const yardExit = .76;
+  const narrowStage = matchMedia('(max-width: 590px)');
   const travelKey = 'oddbrain.vibe.journey.v1';
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const distanceFormat = new Intl.NumberFormat('ko-KR');
@@ -63,6 +67,11 @@
   const canvas = $('landscape');
   const context = canvas.getContext('2d');
   const stageFade = $('stage-fade');
+  const rollingBall = $('rolling-ball');
+  const blendLayer = document.createElement('canvas');
+  blendLayer.width = canvas.width;
+  blendLayer.height = canvas.height;
+  const blendContext = blendLayer.getContext('2d');
   const powerMeter = $('power-meter');
   const hitButton = $('hit');
   const journeyMusic = $('journey-music');
@@ -294,14 +303,16 @@
   }
 
   function routeTimeline(stops) {
-    let start = indoorTime + yardTime;
+    const yardStart = indoorTime + blackoutTime;
+    let start = yardStart + yardTime;
     const sections = [
       { kind: 'billiards', start: 0, end: indoorTime },
-      { kind: 'opening', start: indoorTime, end: start }
+      { kind: 'blackout', start: indoorTime, end: yardStart },
+      { kind: 'opening', start: yardStart, end: start }
     ];
     stops.forEach((stop, index) => {
       const duration = stopTime[index];
-      sections.push({ kind: 'visit', stop, index, start, end: start + duration });
+      sections.push({ kind: 'visit', stop, index, last: index === stops.length - 1, start, end: start + duration });
       start += duration;
     });
     sections.push({ kind: 'return', start, end: start + returnTime });
@@ -348,23 +359,26 @@
     const timeline = routeTimeline(route);
     const visited = [];
     let activeSection;
+    let struck = false;
     let musicStarted = false;
     $('travel-status').textContent = `${regions[shot.tier]} · ${dist(shot.distance)}`;
 
     function advance(section, index) {
       activeSection = section;
       routeLabels.forEach((node) => node.removeAttribute('aria-current'));
-      routeLabels[Math.max(0, index - 1)].setAttribute('aria-current', 'step');
+      routeLabels[Math.max(0, index - 2)].setAttribute('aria-current', 'step');
       const location = section.stop ? placeById[section.stop.placeId].name : {
-        billiards: '당구장', opening: '우리 집 앞마당', return: '우리 집'
+        billiards: '당구장', blackout: '', opening: '우리 집 앞마당', return: '우리 집 뒷마당'
       }[section.kind];
       $('location-name').textContent = location;
-      if (section.kind === 'opening') {
+      if (section.kind === 'blackout') {
+        stageFade.style.opacity = '1';
         delete canvas.dataset.scene;
         powerMeter.hidden = true;
+        $('travel-status').textContent = '';
       }
+      if (section.kind === 'opening') stopMusic(rollingBall);
       if (section.kind === 'return') {
-        canvas.dataset.scene = 'homecoming';
         $('travel-status').textContent = '뒷문으로 돌아와 오늘의 사진을 준비해요.';
       }
       if (section.stop) {
@@ -377,7 +391,12 @@
     let index = 0;
     function frame(time) {
       const elapsed = Math.max(0, time - now);
-      if (shot.traveler && !musicStarted && elapsed >= indoorTime + yardTime * fenceLanding && elapsed < timeline.at(-1).end) {
+      if (!struck && elapsed >= indoorTime * impact && elapsed < indoorTime) {
+        struck = true;
+        playCollision();
+      }
+      const musicStart = indoorTime + blackoutTime + yardTime * yardExit;
+      if (shot.traveler && !musicStarted && elapsed >= musicStart && elapsed < timeline.at(-1).end) {
         musicStarted = true;
         playMusic(journeyMusic, journeyMusicVolume);
       }
@@ -385,7 +404,7 @@
         const section = timeline[index];
         if (section !== activeSection) {
           advance(section, index);
-          if (section.kind === 'opening' && elapsed < section.end) playCollision();
+          if (section.kind === 'blackout' && elapsed < section.end) playMusic(rollingBall, .85);
         }
         if (elapsed < section.end) {
           const progress = (elapsed - section.start) / (section.end - section.start);
@@ -406,51 +425,76 @@
     frame(now);
   }
 
+  function smooth(value) {
+    const t = Math.max(0, Math.min(1, value));
+    return t * t * (3 - 2 * t);
+  }
+
+  function blendYard(doorX, rear, opacity) {
+    if (opacity <= 0) return;
+    art.yard(blendContext, doorX, 0, rear);
+    context.save();
+    context.globalAlpha = opacity;
+    context.drawImage(blendLayer, 0, 0);
+    context.restore();
+  }
+
   function drawTravel(section, progress, shot) {
     const motion = !reducedMotion.matches;
     const p = motion ? progress : .5;
     if (section.kind === 'billiards') {
       art.billiards(context, { travel: motion ? progress : 0, power: shot.power, aim: shot.aim, rolling: true });
+      stageFade.style.opacity = String(smooth((progress - impact) / (1 - impact)));
       return;
     }
+    if (section.kind === 'blackout') return;
+
+    // Mobile shows the central 620 pixels of the 1200-pixel landscape.
+    const frontDoor = narrowStage.matches ? 371 : 95;
+    const backDoor = canvas.width - frontDoor;
+    const yardEnd = shot.traveler ? 600 : frontDoor + 138;
     if (section.kind === 'opening') {
-      const t = motion ? progress : progress >= fenceLanding ? .94 : .36;
-      const door = Math.min(1, .32 + t * 6);
-      const exit = Math.min(1, t / .24);
-      const x = 450 + exit * 83;
-      const firstHop = Math.sin(exit * Math.PI) * 30;
-      if (!shot.traveler) {
-        const roll = Math.max(0, (t - .24) / .76);
-        art.opening(context, { door, x: x + 95 * (1 - (1 - roll) ** 2), y: 548 - firstHop,
-          turn: motion ? t * (2 + shot.power * 3) : 0, traveler: false, dandelion: friends.dandelion });
-        return;
-      }
-      const roll = Math.min(1, Math.max(0, (t - .24) / .27));
-      const jump = Math.min(1, Math.max(0, (t - .51) / (fenceLanding - .51)));
-      const beyond = Math.max(0, (t - fenceLanding) / (1 - fenceLanding));
-      const traveler = t >= fenceLanding;
-      const turn = traveler ? beyond * .17 : t * (5 + shot.power * 4);
-      art.opening(context, { door, x: x + 102 * roll + 129 * jump + 100 * beyond,
-        y: 548 - firstHop - Math.sin(jump * Math.PI) * 117,
-        turn: motion ? turn : 0, traveler });
+      stageFade.style.opacity = String(1 - smooth(progress / .65));
+      const door = smooth((progress - .22) / .13) * (1 - smooth((progress - .54) / .18));
+      art.yard(context, frontDoor, door, false);
+      if (!shot.traveler) art.friend(context, friends.dandelion, yardEnd + 50, 551, 1.4);
+      if (progress <= exitStart) return;
+      const roll = motion ? (progress - exitStart) / (1 - exitStart) : 1;
+      const x = frontDoor + (yardEnd - frontDoor) * (1 - (1 - roll) ** 1.5);
+      const emerge = Math.min(1, roll / .23);
+      const y = 531 + 24 * emerge - 32 * Math.sin(emerge * Math.PI);
+      const traveler = shot.traveler && progress >= yardExit;
+      const turn = traveler ? 0 : (x - frontDoor) / 31;
+      art.ball(context, x, y, .52 + .61 * emerge, turn, traveler);
       return;
     }
     if (section.kind === 'return') {
-      art.homecoming(context, { progress, traveler: shot.traveler, motion });
+      art.homecoming(context, { progress, traveler: shot.traveler, motion, startX: shot.traveler ? 623 : yardEnd, doorX: backDoor });
       return;
     }
+    const transition = 480 / (section.end - section.start);
+    const arrivingHome = section.last ? smooth((progress - 1 + transition) / transition) : 0;
     if (!shot.traveler) {
-      art.opening(context, { door: 1, x: 628, y: 548, turn: 0, traveler: false, dandelion: friends.dandelion });
+      art.yard(context, frontDoor, 0, false);
+      art.friend(context, friends.dandelion, yardEnd + 50, 551, 1.4);
+      blendYard(backDoor, true, arrivingHome);
+      art.ball(context, yardEnd, 555, 1.13, (yardEnd - frontDoor) / 31, false);
       return;
     }
     const drift = p * 286;
     art.landscape(context, section.stop.placeId, drift);
-    const flight = Math.sin(p * 38) * (motion ? 2.5 : 0);
-    art.ball(context, 493 + p * 130, 555 + flight, 1.13, motion ? Math.sin(p * 13) * .15 : 0);
+    const flight = motion ? Math.sin(p * 38) * 2.5 : 0;
+    const x = section.index === 0 ? 600 + p * 23 : 493 + p * 130;
+    const drawTraveler = () => art.ball(context, x, 555 + flight, 1.13, motion ? Math.sin(p * 13) * .15 : 0, true);
+    const crossing = section.index === 0 && progress < transition || arrivingHome > 0;
+    if (!crossing) drawTraveler();
     section.stop.friendIds.forEach((id, index) => {
       const x = 723 - drift * .49 + index * 64;
       art.friend(context, friends[id], x, 554 - index * 8, 1.14);
     });
+    if (section.index === 0) blendYard(frontDoor, false, 1 - smooth(progress / transition));
+    blendYard(backDoor, true, arrivingHome);
+    if (crossing) drawTraveler();
   }
 
   function routeNames(photo) { return photo.stops.map((stop) => placeById[stop.placeId].name).join(' → '); }

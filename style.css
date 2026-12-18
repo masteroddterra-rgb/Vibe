@@ -67,7 +67,7 @@ h1 { font-size: clamp(32px, 4.2vw, 51px); letter-spacing: -.085em; line-height: 
 .power-readout { display: grid; gap: 3px; padding-top: 4px; color: #fbefdb; font-variant-numeric: tabular-nums; }
 .power-caption { font-size: 11px; font-weight: bold; letter-spacing: .07em; }
 #power-label { font-size: 12px; }
-.stage-fade { position: absolute; inset: 0; pointer-events: none; background: #1b211c; opacity: 0; }
+.stage-fade { position: absolute; inset: 0; pointer-events: none; background: #000; opacity: 0; }
 .shot-controls, .travel-controls { margin-top: 14px; padding: 14px 19px; border: 1px solid var(--line); background: var(--card); border-radius: 13px; }
 .shot-controls { display: flex; align-items: center; justify-content: space-between; gap: 22px; }
 #hit { touch-action: none; user-select: none; min-width: 112px; }
@@ -100,7 +100,6 @@ footer { display: flex; justify-content: space-between; border-top: 1px solid va
   .english { font-size: 17px; }
   .hero h1 { margin-bottom: 11px; }
   .stage canvas { aspect-ratio: 1; object-fit: cover; }
-  .stage canvas[data-scene="homecoming"] { object-position: right; }
   .location { top: 10px; left: 10px; }
   .stage canvas[data-scene="billiards"] + .location { right: 10px; }
   .power-meter { left: 4%; gap: 5px; }
