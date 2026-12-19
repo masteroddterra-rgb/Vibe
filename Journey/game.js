@@ -40,6 +40,7 @@
   let frameId = 0;
   let phase = 'idle';
   let cueAim = 0;
+  let cueStart = 0;
   let power = 0;
   let press = null;
   let audioContext;
@@ -102,6 +103,7 @@
   }
 
   function go(next, focus = true) {
+    if (screen === 'album') albumObserver?.disconnect();
     cancelCharge();
     cancelAnimationFrame(frameId);
     if (screen === 'result') stopMusic(endingMusic);
@@ -201,6 +203,7 @@
     primeAudio();
     power = value;
     phase = 'accuracy';
+    cueStart = now;
     const period = cuePeriodAtFullPower + (1 - power) * cuePeriodBonus;
     updatePower(power);
     $('shot-instruction').textContent = '큐대가 공 가운데를 가리킬 때 치기';
@@ -210,7 +213,7 @@
       art.billiards(context, { power, aim: cueAim, aiming: true });
       frameId = requestAnimationFrame(cueFrame);
     }
-    cueFrame(now);
+    cueFrame(performance.now());
   }
 
   function confirmCharge() {
@@ -544,9 +547,25 @@
   }
 
   let albumObserver;
+  let albumOrigin = 'home';
+  let pausedCue, pausedPower;
   function openAlbum() {
-    albumObserver?.disconnect();
+    if (screen === 'album') return;
+    albumOrigin = screen;
+    pausedPower = power;
+    pausedCue = phase === 'accuracy' ? performance.now() - cueStart : null;
+    $('album-play').textContent = journal.photos.length ? '다시 하기 ↻' : '여행 떠나기 →';
     albumObserver = album();
+  }
+
+  function backFromAlbum() {
+    if (albumOrigin === 'journey') {
+      ready();
+      if (pausedCue !== null) lockPower(pausedPower, performance.now() - pausedCue);
+      return;
+    }
+    // Reuse the existing result without saving the same trip twice.
+    go(albumOrigin);
   }
 
   function downloadPhoto(target, photo) {
@@ -610,6 +629,7 @@
     if (document.hidden) cancelCharge();
   });
   $('again').addEventListener('click', ready);
+  $('album-back').addEventListener('click', backFromAlbum);
   $('album-play').addEventListener('click', ready);
   $('album-link').addEventListener('click', openAlbum);
   $('result-album').addEventListener('click', openAlbum);

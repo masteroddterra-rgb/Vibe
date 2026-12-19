@@ -66,7 +66,11 @@
     <section id="album" class="screen" hidden aria-labelledby="album-title">
       <div class="section-heading compact"><h1 id="album-title" tabindex="-1">여행 앨범</h1><p id="album-best" class="best"></p></div>
       <p id="storage-note" class="storage-note" role="status" hidden>이 브라우저에서는 기기 저장이 제한되어 있어요. 지금 모은 사진은 이 페이지를 닫기 전까지 볼 수 있어요.</p>
-      <div id="empty" class="empty"><span aria-hidden="true">✿</span><p>첫 여행의 사진을 기다리고 있어요.</p><button type="button" class="primary" id="album-play">여행 떠나기 <span aria-hidden="true">→</span></button></div>
+      <div class="actions album-actions">
+        <button class="secondary" id="album-back" type="button"><span aria-hidden="true">←</span> 뒤로가기</button>
+        <button class="primary" id="album-play" type="button">다시 하기 <span aria-hidden="true">↻</span></button>
+      </div>
+      <div id="empty" class="empty"><span aria-hidden="true">✿</span><p>첫 여행의 사진을 기다리고 있어요.</p></div>
       <div id="photos" class="photo-grid"></div>
     </section>
   </main>
