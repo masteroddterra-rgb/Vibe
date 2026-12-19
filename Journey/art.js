@@ -10,9 +10,21 @@ const JourneyArt = (() => {
   const wildlife = new Image();
   scenery.src = JourneyFieldArt.scenery;
   wildlife.src = JourneyFieldArt.wildlife;
-  const ready = Promise.allSettled([meadow, sheet, scenery, wildlife].map(image => image.decode()));
+  const nearScenery = new Image();
+  const nearWildlife = new Image();
+  nearScenery.src = JourneyNearArt.scenery;
+  nearWildlife.src = JourneyNearArt.wildlife;
+  const ready = Promise.allSettled([meadow, sheet, scenery, wildlife, nearScenery, nearWildlife].map(image => image.decode()));
   const rows = { brook: 0, woods: 1, island: 2 };
   // Atlas source rectangle and display width at unit scale.
+  // Panel index and source height to keep the path centered at y=555.
+  const nearRows = { market: [0, 508], hill: [1, 505], station: [2, 481] };
+  const nearPortraits = {
+    cat: [122, 51, 396, 531, 59],
+    magpie: [633, 118, 558, 451, 75],
+    pigeon: [114, 694, 447, 480, 49],
+    'white-butterfly': [650, 744, 537, 380, 39]
+  };
   const portraits = {
     duck: [38, 60, 356, 352, 54],
     sparrow: [480, 76, 386, 317, 44],
@@ -222,6 +234,12 @@ const JourneyArt = (() => {
   }
 
   function landscape(c, kind, drift = 0, cover = false) {
+    if (nearScenery.naturalWidth && Object.hasOwn(nearRows, kind)) {
+      const [row, height] = nearRows[kind];
+      c.drawImage(nearScenery, 1, row * 512 + 2, 1022, height,
+        -Math.min(96, drift * .33), 0, 1296, 646);
+      return;
+    }
     if (scenery.naturalWidth && Object.hasOwn(rows, kind)) {
       // Leave a small inset between panels to avoid sampling the adjacent sky.
       c.drawImage(scenery, 1, rows[kind] * 512 + 2, 1022, 508,
@@ -445,10 +463,11 @@ const JourneyArt = (() => {
     c.translate(x, y);
     c.scale(size, size);
     oval(c, 0, 0, 23, 5, '#8873513b');
-    if (wildlife.naturalWidth && portraits[id]) {
-      const [sx, sy, sw, sh, width] = portraits[id];
+    const atlas = nearPortraits[id] ? nearWildlife : wildlife;
+    if (atlas.naturalWidth && (nearPortraits[id] || portraits[id])) {
+      const [sx, sy, sw, sh, width] = nearPortraits[id] || portraits[id];
       const height = width * sh / sw;
-      c.drawImage(wildlife, sx, sy, sw, sh, -width / 2, -height, width, height);
+      c.drawImage(atlas, sx, sy, sw, sh, -width / 2, -height, width, height);
       c.restore();
       return;
     }
