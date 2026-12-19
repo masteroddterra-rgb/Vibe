@@ -395,7 +395,7 @@ const JourneyArt = (() => {
     c.translate(0, -28);
     c.rotate(turn);
     if (painted()) {
-      if (traveler) c.drawImage(sheet, 490, 934, 261, 296, -31, -46, 65, 74);
+      if (traveler) c.drawImage(sheet, 483, 933, 268, 297, -31, -46, 65, 74);
       else c.drawImage(sheet, 117, 984, 239, 242, -28, -28, 56, 56);
       c.restore();
       return;
@@ -424,12 +424,12 @@ const JourneyArt = (() => {
     c.scale(size, size);
     oval(c, 0, 0, 23, 5, '#8873513b');
     if (painted() && animal.kind === 'rabbit') {
-      c.drawImage(sheet, 909, 926, 201, 301, -27, -81, 54, 81);
+      c.drawImage(sheet, 909, 926, 207, 301, -27, -81, 54, 81);
       c.restore();
       return;
     }
     if (painted() && (animal.kind === 'dandelion' || animal.color === '#ebc66d')) {
-      c.drawImage(sheet, 779, 675, 321, 247, -33, -51, 66, 51);
+      c.drawImage(sheet, 779, 675, 321, 251, -33, -51, 66, 51);
       c.restore();
       return;
     }
