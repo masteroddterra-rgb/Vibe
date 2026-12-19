@@ -106,7 +106,10 @@
     if (screen === 'album') albumObserver?.disconnect();
     cancelCharge();
     cancelAnimationFrame(frameId);
-    if (screen === 'result') stopMusic(endingMusic);
+    if (screen === 'result') {
+      stopMusic(endingMusic);
+      stopPortrait();
+    }
     phase = 'idle';
     $(screen).hidden = true;
     screen = next;
@@ -464,7 +467,7 @@
 
   function routeNames(photo) { return photo.stops.map((stop) => placeById[stop.placeId].name).join(' → '); }
 
-  function drawPhoto(target, photo) {
+  function drawPhoto(target, photo, gather = 1) {
     const c = target.getContext('2d');
     c.save();
     c.scale(target.width / 1440, target.height / 1010);
@@ -481,7 +484,8 @@
     group.splice(Math.ceil(group.length / 2), 0, null);
     group.forEach((id, i) => {
       const x = 600 + (i - (group.length - 1) / 2) * spacing;
-      if (id) art.friend(c, friends[id], x, 560 - i % 2 * 9, 1.54, id);
+      const offset = id ? (x < 600 ? -1 : 1) * (1 - gather) * 220 : 0;
+      if (id) art.friend(c, friends[id], x + offset, 560 - i % 2 * 9, 1.54, id);
       else art.ball(c, x, 563, 1.7, -.08, photo.traveler !== false);
     });
     c.restore();
@@ -501,6 +505,67 @@
     target.setAttribute('aria-label', `${routeNames(photo)} · ${dist(photo.distance)} · 친구 ${names} · OddBrain`);
   }
 
+  let stopPortrait = () => {};
+
+  function shutter() {
+    if (audioContext?.state !== 'running') return;
+    const rate = audioContext.sampleRate;
+    const buffer = audioContext.createBuffer(1, Math.ceil(rate * .16), rate);
+    const samples = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) {
+      const t = i / rate;
+      const envelope = Math.exp(-125 * t) + (t < .066 ? 0 : .64 * Math.exp(-65 * (t - .066)));
+      samples[i] = envelope * (.28 * (Math.random() * 2 - 1) + .09 * Math.sin(2600 * t));
+    }
+    const click = audioContext.createBufferSource();
+    click.buffer = buffer;
+    click.connect(audioContext.destination);
+    click.start();
+  }
+
+  function presentPortrait(photo) {
+    if (reducedMotion.matches) return;
+    // Animate a separate print so saving mid-pose always exports the finished photo.
+    const print = document.createElement('canvas');
+    print.width = 1440;
+    print.height = 1010;
+    print.className = 'portrait-preview';
+    print.setAttribute('aria-hidden', 'true');
+    $('photo').parentElement.append(print);
+    const ctx = print.getContext('2d');
+    const start = performance.now();
+    let frame, snapped = false;
+    stopPortrait = () => {
+      cancelAnimationFrame(frame);
+      print.remove();
+      stopPortrait = () => {};
+    };
+    function pose(now) {
+      const elapsed = now - start;
+      if (elapsed >= 1500) return stopPortrait();
+      if (elapsed < 450) {
+        drawPhoto(print, photo, smooth(elapsed / 450));
+      } else {
+        ctx.drawImage($('photo'), 0, 0);
+      }
+      if (elapsed >= 950) {
+        if (!snapped) {
+          snapped = true;
+          shutter();
+        }
+        const age = elapsed - 950;
+        const rest = 1 - smooth(age / 550);
+        print.style.transform = `translateY(${-12 * rest}px) rotate(${-2 * rest}deg) scale(${1 - .05 * rest})`;
+        if (age < 210) {
+          ctx.fillStyle = `rgba(255,255,252,${.85 * (1 - age / 210)})`;
+          ctx.fillRect(0, 0, print.width, print.height);
+        }
+      }
+      frame = requestAnimationFrame(pose);
+    }
+    pose(start);
+  }
+
   function showResult(photo) {
     currentPhoto = photo;
     const newRecord = storePhoto(photo);
@@ -509,6 +574,7 @@
     lockNavigation(false);
     go('result');
     playMusic(endingMusic, .65);
+    presentPortrait(photo);
   }
 
   function album() {
