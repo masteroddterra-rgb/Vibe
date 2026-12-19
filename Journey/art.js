@@ -14,11 +14,24 @@ const JourneyArt = (() => {
   const nearWildlife = new Image();
   nearScenery.src = JourneyNearArt.scenery;
   nearWildlife.src = JourneyNearArt.wildlife;
-  const ready = Promise.allSettled([meadow, sheet, scenery, wildlife, nearScenery, nearWildlife].map(image => image.decode()));
+  const worldScenery = new Image();
+  const worldWildlife = new Image();
+  worldScenery.src = JourneyWorldArt.scenery;
+  worldWildlife.src = JourneyWorldArt.wildlife;
+  const ready = Promise.allSettled([meadow, sheet, scenery, wildlife, nearScenery, nearWildlife, worldScenery, worldWildlife].map(image => image.decode()));
   const rows = { brook: 0, woods: 1, island: 2 };
   // Atlas source rectangle and display width at unit scale.
   // Panel index and source height to keep the path centered at y=555.
   const nearRows = { market: [0, 508], hill: [1, 505], station: [2, 481] };
+  // Source y and height keep each path centered at canvas y=555.
+  const worldRows = { airport: [2, 430], wetland: [445, 432], seattle: [889, 431], tundra: [1332, 431] };
+  const worldPortraits = {
+    heron: [80, 40, 345, 465, 74],
+    fox: [583, 64, 343, 431, 75],
+    reindeer: [1045, 11, 426, 492, 112],
+    'snow-bird': [113, 640, 324, 294, 45],
+    'polar-fox': [575, 535, 366, 432, 75]
+  };
   const nearPortraits = {
     cat: [122, 51, 396, 531, 59],
     magpie: [633, 118, 558, 451, 75],
@@ -234,6 +247,12 @@ const JourneyArt = (() => {
   }
 
   function landscape(c, kind, drift = 0, cover = false) {
+    if (worldScenery.naturalWidth && Object.hasOwn(worldRows, kind)) {
+      const [top, height] = worldRows[kind];
+      c.drawImage(worldScenery, 1, top, 885, height,
+        -Math.min(96, drift * .33), 0, 1296, 646);
+      return;
+    }
     if (nearScenery.naturalWidth && Object.hasOwn(nearRows, kind)) {
       const [row, height] = nearRows[kind];
       c.drawImage(nearScenery, 1, row * 512 + 2, 1022, height,
@@ -463,9 +482,9 @@ const JourneyArt = (() => {
     c.translate(x, y);
     c.scale(size, size);
     oval(c, 0, 0, 23, 5, '#8873513b');
-    const atlas = nearPortraits[id] ? nearWildlife : wildlife;
-    if (atlas.naturalWidth && (nearPortraits[id] || portraits[id])) {
-      const [sx, sy, sw, sh, width] = nearPortraits[id] || portraits[id];
+    const atlas = worldPortraits[id] ? worldWildlife : nearPortraits[id] ? nearWildlife : wildlife;
+    if (atlas.naturalWidth && (worldPortraits[id] || nearPortraits[id] || portraits[id])) {
+      const [sx, sy, sw, sh, width] = worldPortraits[id] || nearPortraits[id] || portraits[id];
       const height = width * sh / sw;
       c.drawImage(atlas, sx, sy, sw, sh, -width / 2, -height, width, height);
       c.restore();
