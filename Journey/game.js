@@ -452,7 +452,7 @@
     if (!crossing) drawTraveler();
     section.stop.friendIds.forEach((id, index) => {
       const x = 723 - drift * .49 + index * 64;
-      art.friend(context, friends[id], x, 554 - index * 8, 1.14);
+      art.friend(context, friends[id], x, 554 - index * 8, 1.14, id);
     });
     if (section.index === 0) blendYard(frontDoor, false, 1 - smooth(progress / transition));
     blendYard(backDoor, true, arrivingHome);
@@ -478,7 +478,7 @@
     group.splice(Math.ceil(group.length / 2), 0, null);
     group.forEach((id, i) => {
       const x = 600 + (i - (group.length - 1) / 2) * spacing;
-      if (id) art.friend(c, friends[id], x, 560 - i % 2 * 9, 1.54);
+      if (id) art.friend(c, friends[id], x, 560 - i % 2 * 9, 1.54, id);
       else art.ball(c, x, 563, 1.7, -.08, photo.traveler !== false);
     });
     c.restore();

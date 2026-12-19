@@ -6,7 +6,23 @@ const JourneyArt = (() => {
   meadow.src = JourneyPictures.meadow;
   sheet.src = JourneyPictures.sheet;
   const painted = () => meadow.naturalWidth && sheet.naturalWidth;
-  const ready = Promise.all([meadow.decode(), sheet.decode()]).catch(() => {});
+  const scenery = new Image();
+  const wildlife = new Image();
+  scenery.src = JourneyFieldArt.scenery;
+  wildlife.src = JourneyFieldArt.wildlife;
+  const ready = Promise.allSettled([meadow, sheet, scenery, wildlife].map(image => image.decode()));
+  const rows = { brook: 0, woods: 1, island: 2 };
+  // Atlas source rectangle and display width at unit scale.
+  const portraits = {
+    duck: [38, 60, 356, 352, 54],
+    sparrow: [480, 76, 386, 317, 44],
+    kingfisher: [896, 69, 391, 326, 52],
+    squirrel: [1362, 46, 388, 362, 56],
+    hedgehog: [30, 526, 382, 300, 52],
+    deer: [469, 447, 370, 411, 74],
+    gull: [910, 500, 405, 350, 60],
+    'red-lily': [1401, 482, 303, 377, 41]
+  };
   function garden(c) {
     c.drawImage(meadow, 0, 0, 1200, 646);
   }
@@ -206,6 +222,12 @@ const JourneyArt = (() => {
   }
 
   function landscape(c, kind, drift = 0, cover = false) {
+    if (scenery.naturalWidth && Object.hasOwn(rows, kind)) {
+      // Leave a small inset between panels to avoid sampling the adjacent sky.
+      c.drawImage(scenery, 1, rows[kind] * 512 + 2, 1022, 508,
+        -Math.min(96, drift * .33), 0, 1296, 646);
+      return;
+    }
     if (painted() && (kind === 'home' || kind === 'yard')) {
       garden(c);
       house(c, 230, 0, .51);
@@ -418,11 +440,18 @@ const JourneyArt = (() => {
     c.restore();
   }
 
-  function friend(c, animal, x, y, size) {
+  function friend(c, animal, x, y, size, id) {
     c.save();
     c.translate(x, y);
     c.scale(size, size);
     oval(c, 0, 0, 23, 5, '#8873513b');
+    if (wildlife.naturalWidth && portraits[id]) {
+      const [sx, sy, sw, sh, width] = portraits[id];
+      const height = width * sh / sw;
+      c.drawImage(wildlife, sx, sy, sw, sh, -width / 2, -height, width, height);
+      c.restore();
+      return;
+    }
     if (painted() && animal.kind === 'rabbit') {
       c.drawImage(sheet, 909, 926, 207, 301, -27, -81, 54, 81);
       c.restore();
