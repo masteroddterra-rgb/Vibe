@@ -450,7 +450,7 @@
     if (section.kind === 'blackout') return;
 
     // Mobile shows the central 620 pixels of the 1200-pixel landscape.
-    const frontDoor = narrowStage.matches ? 371 : 95;
+    const frontDoor = narrowStage.matches ? 371 : 224;
     const backDoor = canvas.width - frontDoor;
     const yardEnd = shot.traveler ? 600 : frontDoor + 138;
     if (section.kind === 'opening') {
@@ -462,7 +462,9 @@
       const roll = motion ? (progress - exitStart) / (1 - exitStart) : 1;
       const x = frontDoor + (yardEnd - frontDoor) * (1 - (1 - roll) ** 1.5);
       const emerge = Math.min(1, roll / .23);
-      const y = 531 + 24 * emerge - 32 * Math.sin(emerge * Math.PI);
+      const jump = Math.max(0, Math.min(1, (progress - .48) / (yardExit - .48)));
+      const lift = motion && shot.traveler ? 100 * Math.sin(Math.PI * jump) : 0;
+      const y = 531 + 24 * emerge - 32 * Math.sin(emerge * Math.PI) - lift;
       const traveler = shot.traveler && progress >= yardExit;
       const turn = traveler ? 0 : (x - frontDoor) / 31;
       art.ball(context, x, y, .52 + .61 * emerge, turn, traveler);
@@ -596,6 +598,10 @@
     link.remove();
   }
 
+  art.ready.then(() => {
+    art.drawCover($('cover'));
+    art.drawCover($('game-card-art'), true);
+  });
   art.drawCover($('cover'));
   art.drawCover($('game-card-art'), true);
   updateJournalLabels();

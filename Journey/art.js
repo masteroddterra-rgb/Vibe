@@ -1,6 +1,26 @@
 'use strict';
 
 const JourneyArt = (() => {
+  const meadow = new Image();
+  const sheet = new Image();
+  meadow.src = JourneyPictures.meadow;
+  sheet.src = JourneyPictures.sheet;
+  const painted = () => meadow.naturalWidth && sheet.naturalWidth;
+  const ready = Promise.all([meadow.decode(), sheet.decode()]).catch(() => {});
+  function garden(c) {
+    c.drawImage(meadow, 0, 0, 1200, 646);
+  }
+
+  function house(c, x, opening, scale) {
+    c.save();
+    c.translate(x, 531);
+    c.scale(scale, scale);
+    c.drawImage(sheet, 40, 0, 821, 677, -418, -608, 821, 677);
+    // Left hinge stays on the jamb throughout the swing.
+    c.drawImage(sheet, 924, 155, 250, 476, -63, -235, 126 * (1 - .94 * opening), 235);
+    c.restore();
+  }
+
   const ink = '#52624c';
   const skies = {
     home: ['#e6edda', '#a7c69a', '#cad7a1'], yard: ['#e3ecd5', '#a2c49a', '#d6dda2'],
@@ -186,6 +206,11 @@ const JourneyArt = (() => {
   }
 
   function landscape(c, kind, drift = 0, cover = false) {
+    if (painted() && (kind === 'home' || kind === 'yard')) {
+      garden(c);
+      house(c, 230, 0, .51);
+      return;
+    }
     const [sky, hill, field] = skies[kind] || skies.home;
     const gradient = c.createLinearGradient(0, 0, 0, 430);
     gradient.addColorStop(0, sky);
@@ -326,6 +351,19 @@ const JourneyArt = (() => {
   }
 
   function yard(c, doorX, door, rear) {
+    if (painted()) {
+      garden(c);
+      const mobile = doorX === 371 || doorX === 829;
+      house(c, doorX, door, mobile ? .36 : .52);
+      const fenceX = rear ? doorX - 154 : doorX + (600 - doorX) * .56;
+      const width = mobile ? 90 : 151;
+      c.drawImage(sheet, 134, 705, 526, 221, fenceX - width / 2, 533 - width * .42, width, width * .42);
+      if (!rear) {
+        friend(c, { kind: 'rabbit' }, mobile ? 772 : 854, 529, 1.65);
+        friend(c, { kind: 'dandelion' }, mobile ? 700 : 760, 551, 1.1);
+      }
+      return;
+    }
     landscape(c, 'opening');
     oval(c, doorX, 535, 107, 13, '#74865144');
     cottage(c, doorX, 531, 1.53, false, door, rear);
@@ -356,6 +394,12 @@ const JourneyArt = (() => {
     oval(c, 1, 0, 32, 6, '#88735145');
     c.translate(0, -28);
     c.rotate(turn);
+    if (painted()) {
+      if (traveler) c.drawImage(sheet, 490, 934, 261, 296, -31, -46, 65, 74);
+      else c.drawImage(sheet, 117, 984, 239, 242, -28, -28, 56, 56);
+      c.restore();
+      return;
+    }
     c.lineWidth = 2.2;
     oval(c, 0, 0, 27, 27, '#fff2cf', '#806c50');
     oval(c, -9, -12, 10, 5, '#fffbe6', null, -.35);
@@ -379,6 +423,16 @@ const JourneyArt = (() => {
     c.translate(x, y);
     c.scale(size, size);
     oval(c, 0, 0, 23, 5, '#8873513b');
+    if (painted() && animal.kind === 'rabbit') {
+      c.drawImage(sheet, 909, 926, 201, 301, -27, -81, 54, 81);
+      c.restore();
+      return;
+    }
+    if (painted() && (animal.kind === 'dandelion' || animal.color === '#ebc66d')) {
+      c.drawImage(sheet, 779, 675, 321, 247, -33, -51, 66, 51);
+      c.restore();
+      return;
+    }
     if (animal.kind === 'flower') {
       c.scale(1.7, 1.7);
       flower(c, 0, 0, 27, animal.color);
@@ -454,5 +508,5 @@ const JourneyArt = (() => {
     c.restore();
   }
 
-  return { landscape, ball, friend, drawCover, billiards, yard, homecoming };
+  return { ready, landscape, ball, friend, drawCover, billiards, yard, homecoming };
 })();
