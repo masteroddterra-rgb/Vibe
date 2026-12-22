@@ -370,7 +370,7 @@
         const section = timeline[index];
         if (section !== activeSection) {
           advance(section, index);
-          if (section.kind === 'blackout' && elapsed < section.end) playMusic(rollingBall, .85);
+          if (section.kind === 'blackout' && elapsed < section.end) playMusic(rollingBall, 1);
         }
         if (elapsed < section.end) {
           const progress = (elapsed - section.start) / (section.end - section.start);
