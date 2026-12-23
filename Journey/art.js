@@ -18,7 +18,127 @@ const JourneyArt = (() => {
   const worldWildlife = new Image();
   worldScenery.src = JourneyWorldArt.scenery;
   worldWildlife.src = JourneyWorldArt.wildlife;
-  const ready = Promise.allSettled([meadow, sheet, scenery, wildlife, nearScenery, nearWildlife, worldScenery, worldWildlife].map(image => image.decode()));
+  const washes = Array.from({length: 10}, (_, i) => {
+    const image = new Image();
+    image.src = 'Journey/wash-' + i + '.webp';
+    return image;
+  });
+  const destinations = ["school","playground","bazaar","badminton","bulgwang","cafe","store","alley","bakery","jeonju","folk","seorak","beach","orchard","berries","rice","bamboo","tea","tokyo","hawaii","paris","rome","platform","palace"];
+  const guests = {
+ "maple": [
+  8,
+  85,
+  81,
+  294,
+  312,
+  39
+ ],
+ "crow": [
+  8,
+  483,
+  99,
+  367,
+  285,
+  55
+ ],
+ "raccoon-dog": [
+  8,
+  911,
+  111,
+  382,
+  277,
+  68
+ ],
+ "water-deer": [
+  8,
+  1366,
+  62,
+  315,
+  343,
+  68
+ ],
+ "eagle": [
+  8,
+  60,
+  502,
+  356,
+  319,
+  66
+ ],
+ "tit": [
+  8,
+  484,
+  550,
+  380,
+  239,
+  47
+ ],
+ "stork": [
+  8,
+  923,
+  475,
+  329,
+  364,
+  68
+ ],
+ "pheasant": [
+  8,
+  1338,
+  523,
+  412,
+  303,
+  71
+ ],
+ "seal": [
+  9,
+  47,
+  171,
+  373,
+  235,
+  69
+ ],
+ "elk": [
+  9,
+  477,
+  27,
+  347,
+  396,
+  79
+ ],
+ "polar-bear": [
+  9,
+  908,
+  122,
+  389,
+  292,
+  83
+ ],
+ "penguin": [
+  9,
+  1423,
+  89,
+  271,
+  331,
+  48
+ ],
+ "otter": [
+  9,
+  28,
+  565,
+  405,
+  254,
+  66
+ ],
+ "red-squirrel": [
+  9,
+  505,
+  491,
+  334,
+  336,
+  55
+ ]
+};
+  const ready = Promise.allSettled([...washes, meadow, sheet, scenery, wildlife, nearScenery, nearWildlife, worldScenery, worldWildlife].map(image => image.decode()));
   const rows = { brook: 0, woods: 1, island: 2 };
   // Atlas source rectangle and display width at unit scale.
   // Panel index and source height to keep the path centered at y=555.
@@ -574,7 +694,15 @@ const JourneyArt = (() => {
   }
 
   function landscape(c, kind, drift = 0, cover = false, painting = false) {
-    if (!painting && localScenes.has(kind)) return drawPanorama(c, kind, drift);
+    if (!painting && localScenes.has(kind)) {
+      const index = destinations.indexOf(kind);
+      const page = washes[Math.floor(index / 3)];
+      if (!page?.naturalWidth) return drawPanorama(c, kind, drift);
+      const row = page.naturalHeight / 3;
+      c.drawImage(page, 1, index % 3 * row + 3, page.naturalWidth - 2, row - 6,
+        -Math.min(96, drift * .33), 0, 1296, 666);
+      return;
+    }
     if (worldScenery.naturalWidth && Object.hasOwn(worldRows, kind)) {
       const [top, height] = worldRows[kind];
       c.drawImage(worldScenery, 1, top, 885, height,
@@ -889,7 +1017,11 @@ const JourneyArt = (() => {
     c.scale(size, size);
     oval(c, 0, 0, 23, 5, '#8873513b');
     if (animal.kind === 'guest') {
-      guest(c, id, animal.color);
+      const [page, sx, sy, sw, sh, width] = guests[id];
+      if (washes[page].naturalWidth) {
+        const height = width * sh / sw;
+        c.drawImage(washes[page], sx, sy, sw, sh, -width / 2, -height, width, height);
+      } else guest(c, id, animal.color);
       c.restore();
       return;
     }
